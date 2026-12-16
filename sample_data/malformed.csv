@@ -1,0 +1,3 @@
+order_id,region,category,units
+1001,us-east,hardware,4
+1002,eu-west,software,10,UNEXPECTED_EXTRA_COLUMN

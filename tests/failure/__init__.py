@@ -1,0 +1,1 @@
+"""Failure scenario tests."""

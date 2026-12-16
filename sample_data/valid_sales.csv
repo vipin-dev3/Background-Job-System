@@ -1,0 +1,9 @@
+order_id,region,category,units,unit_price,revenue
+1001,us-east,hardware,4,120.00,480.00
+1002,eu-west,software,10,49.50,495.00
+1003,us-west,services,2,300.00,600.00
+1004,apac,hardware,7,115.00,805.00
+1005,eu-central,software,15,49.50,742.50
+1006,us-east,services,1,450.00,450.00
+1007,apac,software,8,49.50,396.00
+1008,us-west,hardware,3,120.00,360.00
