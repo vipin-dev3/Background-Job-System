@@ -283,7 +283,7 @@ curl http://localhost:8000/metrics
 | :--- | :--- | :--- |
 | **FastAPI** + **Uvicorn** | `>=0.115.0,<1.0.0` | Async ASGI control plane with automatic OpenAPI schemas and dependency injection |
 | **Celery** | `>=5.4.0,<6.0.0` | Distributed task queue supporting priority routing, `acks_late`, time limits, and Beat |
-| **Redis** | `>=5.2.0,<6.0.0` | Low-latency Celery message broker and ephemeral result backend |
+| **Redis** | `>=6.1.0,<8.0.0` | Low-latency Celery message broker and ephemeral result backend |
 | **SQLAlchemy 2.0** + **asyncpg** / **psycopg** | `>=2.0.36,<3.0.0` | Typed ORM with async API sessions and sync worker sessions over PostgreSQL |
 | **Alembic** | `>=1.14.0,<2.0.0` | Versioned schema migrations for `jobs` and `job_attempts` |
 | **Pydantic v2** + **pydantic-settings** | `>=2.9.0,<3.0.0` | Strict request/response validation and typed env configuration |

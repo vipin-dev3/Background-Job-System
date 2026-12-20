@@ -52,6 +52,35 @@ def poll_job(client: httpx.Client, job_id: str, timeout: float = 45.0) -> dict[s
     raise TimeoutError(f"Job {job_id} did not finish within {timeout}s")
 
 
+def _find_active_worker_pid(job_id: str) -> tuple[str, int] | None:
+    raw = subprocess.check_output(
+        [
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "api",
+            "celery",
+            "-A",
+            "app.workers.celery_app:celery_app",
+            "inspect",
+            "active",
+            "--json",
+        ],
+        cwd=ROOT_DIR,
+        text=True,
+    )
+    active = json.loads(raw)
+    for worker_name, tasks in active.items():
+        container_id = worker_name.split("@", 1)[-1]
+        for task in tasks:
+            if job_id in (task.get("args") or []):
+                worker_pid = task.get("worker_pid")
+                if isinstance(worker_pid, int):
+                    return container_id, worker_pid
+    return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run live Async Background Job System demo.")
     parser.add_argument("--base-url", default="http://localhost:8000")
@@ -137,29 +166,54 @@ def main() -> None:
             r_crash.raise_for_status()
             crash_job_id = r_crash.json()["job_id"]
             print(f"   Submitted long job {crash_job_id}; waiting until PROCESSING...")
-            for _ in range(20):
+            for _ in range(30):
                 st = client.get(f"/jobs/{crash_job_id}").json()["status"]
                 if st == "PROCESSING":
                     break
                 time.sleep(0.5)
 
-            ps_out = subprocess.check_output(
-                ["docker", "compose", "ps", "-q", "worker"],
-                cwd=ROOT_DIR,
-                text=True,
-            ).strip().splitlines()
-            if ps_out:
-                victim = ps_out[0]
-                print(f"   Killing worker container {victim[:12]} with SIGKILL ...")
-                subprocess.run(["docker", "kill", "-s", "SIGKILL", victim], check=True)
+            target = _find_active_worker_pid(crash_job_id)
+            if target is not None:
+                container_id, worker_pid = target
+                print(
+                    f"   Killing worker process PID {worker_pid} in {container_id} with SIGKILL ..."
+                )
                 subprocess.run(
-                    ["docker", "compose", "up", "-d", "--scale", "worker=2"],
-                    cwd=ROOT_DIR,
+                    [
+                        "docker",
+                        "exec",
+                        container_id,
+                        "python",
+                        "-c",
+                        f"import os, signal; os.kill({worker_pid}, signal.SIGKILL)",
+                    ],
                     check=True,
                 )
+            else:
+                ps_out = (
+                    subprocess.check_output(
+                        ["docker", "compose", "ps", "-q", "worker"],
+                        cwd=ROOT_DIR,
+                        text=True,
+                    )
+                    .strip()
+                    .splitlines()
+                )
+                if ps_out:
+                    victim = ps_out[0]
+                    print(f"   Killing worker container {victim[:12]} with SIGKILL ...")
+                    subprocess.run(["docker", "kill", "-s", "SIGKILL", victim], check=True)
+                    subprocess.run(
+                        ["docker", "compose", "up", "-d", "--scale", "worker=2"],
+                        cwd=ROOT_DIR,
+                        check=True,
+                    )
 
-            recovered = poll_job(client, crash_job_id, timeout=90.0)
-            print("   Recovered job final state:", recovered["status"])
+            recovered = poll_job(client, crash_job_id, timeout=60.0)
+            print(
+                f"   Recovered job final state: {recovered['status']} "
+                f"(attempts={recovered['attempts']})"
+            )
 
         print("\n6. Final /metrics snapshot:")
         print(json.dumps(client.get("/metrics").json(), indent=2))
